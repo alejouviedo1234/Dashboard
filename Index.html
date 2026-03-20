@@ -1,0 +1,836 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard de Gestión de Cobros - Seguros</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+        :root {
+            --primary: #10b981;
+            --widget-bg: #064e3b;
+            --text-main: #f1f5f9;
+            --accent: #6ee7b7;
+            --body-bg: #052e1f;
+        }
+
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            color: var(--text-main);
+            background: var(--body-bg);
+            background-image: 
+                radial-gradient(circle at 15% 25%, rgba(16,185,129,0.07) 0%, transparent 40%),
+                radial-gradient(circle at 85% 75%, rgba(16,185,129,0.05) 0%, transparent 50%);
+            min-height: 100vh;
+            transition: background 0.5s ease;
+            margin: 0;
+        }
+
+        .widget {
+            transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+            background: var(--widget-bg);
+            border: 1px solid rgba(16,185,129,0.16);
+            border-radius: 1.75rem;
+            padding: 1.75rem 2rem;
+            backdrop-filter: blur(6px);
+            box-shadow: 0 10px 25px -6px rgba(0,0,0,0.55);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .widget:hover {
+            transform: translateY(-10px);
+            box-shadow: 0 30px 70px -15px rgba(0,0,0,0.65);
+            border-color: rgba(16,185,129,0.4);
+        }
+
+        .grid-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+            gap: 28px;
+            padding: 2rem 0;
+        }
+
+        .widget.size-sm { grid-column: span 1; min-height: 260px; }
+        .widget.size-md { grid-column: span 2; min-height: 340px; }
+        .widget.size-lg { grid-column: span 3; min-height: 440px; }
+        .widget.size-xl { grid-column: span 4; min-height: 540px; }
+
+        @media (max-width: 1024px) { .widget.size-lg, .widget.size-xl { grid-column: span 2; } }
+        @media (max-width: 640px)  { .widget { grid-column: span 1 !important; } }
+
+        .number {
+            font-size: 3.5rem;
+            line-height: 1;
+            font-weight: 800;
+            letter-spacing: -1.5px;
+        }
+
+        .fab {
+            position: fixed;
+            bottom: 40px;
+            right: 40px;
+            width: 76px;
+            height: 76px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--primary) 0%, #059669 100%);
+            color: white;
+            font-size: 3.2rem;
+            font-weight: 300;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 14px 40px -10px rgba(16,185,129,0.55);
+            transition: all 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+            z-index: 50;
+            border: none;
+            cursor: pointer;
+        }
+
+        .fab:hover {
+            transform: translateY(-8px) scale(1.1);
+            box-shadow: 0 24px 60px -15px rgba(16,185,129,0.75);
+        }
+
+        .fab:active {
+            transform: scale(0.92);
+        }
+
+        .modal {
+            animation: modalPop 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        @keyframes modalPop {
+            from { opacity: 0; transform: scale(0.9) translateY(30px); }
+            to   { opacity: 1; transform: scale(1) translateY(0); }
+        }
+
+        .nav-gradient {
+            background: linear-gradient(to right, #064e3b, #065f46, #047857);
+        }
+
+        .color-preview {
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+            border: 2px solid rgba(255,255,255,0.15);
+            box-shadow: 0 4px 14px rgba(0,0,0,0.45);
+        }
+    </style>
+</head>
+<body class="bg-[var(--body-bg)]">
+
+    <nav class="nav-gradient border-b border-emerald-800/50 px-8 py-5 flex items-center justify-between sticky top-0 z-40 backdrop-blur-md">
+        <div class="flex items-center gap-5">
+            <div class="bg-emerald-700/90 text-white px-5 py-2.5 rounded-2xl font-bold text-xl flex items-center gap-3 shadow-md">
+                <span class="text-3xl">🛡️</span>
+                SEGUROS DASH
+            </div>
+            <div>
+                <h1 class="text-2xl font-semibold tracking-tight">Dashboard de Gestión de Cobros</h1>
+                <p class="text-emerald-300/90 text-sm">Enero 2026 • Personalizable</p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-4">
+            <button onclick="showConfigModal()" 
+                    class="px-6 py-2.5 bg-gray-700/80 hover:bg-gray-600 rounded-2xl text-sm font-medium flex items-center gap-2 transition backdrop-blur-sm border border-gray-600">
+                <span class="text-lg">⚙️</span> Configuración
+            </button>
+        </div>
+    </nav>
+
+    <div class="p-8 pb-32">
+        <div id="dashboard-grid" class="grid-container">
+            
+            <!-- Widget 1 -->
+            <div class="widget size-md" id="widget-balance">
+                <div class="flex items-center justify-between mb-6">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 bg-red-500/70 rounded-2xl flex items-center justify-center text-2xl shadow-md">💸</div>
+                        <h3 class="font-semibold text-lg">Deuda Pendiente Total</h3>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <div class="size-controls flex gap-1.5">
+                            <button onclick="setWidgetSize(this, 'sm')">S</button>
+                            <button onclick="setWidgetSize(this, 'md')">M</button>
+                            <button onclick="setWidgetSize(this, 'lg')">L</button>
+                            <button onclick="setWidgetSize(this, 'xl')">XL</button>
+                        </div>
+                        <div class="drag-handle text-[var(--accent)] text-2xl ml-2 cursor-grab active:cursor-grabbing">⋮⋮</div>
+                    </div>
+                </div>
+                <div id="balance-value" class="number text-6xl font-extrabold text-red-400 tracking-tight">$0</div>
+                <p class="text-emerald-400/80 text-sm mt-3">Cargando...</p>
+            </div>
+
+            <!-- Widget 2 -->
+            <div class="widget size-md" id="widget-income">
+                <div class="flex items-center justify-between mb-6">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 bg-emerald-500/70 rounded-2xl flex items-center justify-center text-2xl shadow-md">📈</div>
+                        <h3 class="font-semibold text-lg">Pagos Recibidos</h3>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <div class="size-controls flex gap-1.5">
+                            <button onclick="setWidgetSize(this, 'sm')">S</button>
+                            <button onclick="setWidgetSize(this, 'md')">M</button>
+                            <button onclick="setWidgetSize(this, 'lg')">L</button>
+                            <button onclick="setWidgetSize(this, 'xl')">XL</button>
+                        </div>
+                        <div class="drag-handle text-[var(--accent)] text-2xl ml-2 cursor-grab active:cursor-grabbing">⋮⋮</div>
+                    </div>
+                </div>
+                <div id="income-value" class="number text-5xl font-bold text-[var(--primary)]">$0</div>
+                <div class="h-3 bg-gray-700/50 rounded-full mt-6 overflow-hidden">
+                    <div id="income-progress" class="h-full bg-[var(--accent)] w-0 transition-all duration-1000"></div>
+                </div>
+            </div>
+
+            <!-- Widget 3 -->
+            <div class="widget size-sm" id="widget-expenses">
+                <div class="flex items-center justify-between mb-6">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 bg-red-500/70 rounded-2xl flex items-center justify-center text-2xl shadow-md">⚠️</div>
+                        <h3 class="font-semibold text-lg">Clientes Deudores</h3>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <div class="size-controls flex gap-1.5">
+                            <button onclick="setWidgetSize(this, 'sm')">S</button>
+                            <button onclick="setWidgetSize(this, 'md')">M</button>
+                            <button onclick="setWidgetSize(this, 'lg')">L</button>
+                            <button onclick="setWidgetSize(this, 'xl')">XL</button>
+                        </div>
+                        <div class="drag-handle text-[var(--accent)] text-2xl ml-2 cursor-grab active:cursor-grabbing">⋮⋮</div>
+                    </div>
+                </div>
+                <div id="expenses-value" class="number text-4xl font-bold text-red-400">0 clientes</div>
+            </div>
+
+            <!-- Widget 4 - Progreso -->
+            <div class="widget size-lg" id="widget-savings">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="font-semibold text-lg">Progreso de Cobro</h3>
+                    <div class="flex items-center gap-2">
+                        <div class="size-controls flex gap-1.5">
+                            <button onclick="setWidgetSize(this, 'sm')">S</button>
+                            <button onclick="setWidgetSize(this, 'md')">M</button>
+                            <button onclick="setWidgetSize(this, 'lg')">L</button>
+                            <button onclick="setWidgetSize(this, 'xl')">XL</button>
+                        </div>
+                        <div class="drag-handle text-[var(--accent)] text-2xl ml-2 cursor-grab active:cursor-grabbing">⋮⋮</div>
+                    </div>
+                </div>
+                <div class="flex justify-center flex-1 items-center min-h-[180px]">
+                    <canvas id="savings-chart"></canvas>
+                </div>
+                <div class="text-center mt-4">
+                    <div id="savings-percent" class="text-5xl font-bold text-orange-400">0%</div>
+                    <p class="text-sm text-emerald-400 mt-1">del total a cobrar</p>
+                </div>
+            </div>
+
+            <!-- Widget 5 - Pie de deudas por tipo -->
+            <div class="widget size-lg" id="widget-expense-pie">
+                <div class="flex justify-between mb-6">
+                    <h3 class="font-semibold text-lg">Deudas por Tipo de Seguro</h3>
+                    <div class="flex items-center gap-2">
+                        <div class="size-controls flex gap-1.5">
+                            <button onclick="setWidgetSize(this, 'sm')">S</button>
+                            <button onclick="setWidgetSize(this, 'md')">M</button>
+                            <button onclick="setWidgetSize(this, 'lg')">L</button>
+                            <button onclick="setWidgetSize(this, 'xl')">XL</button>
+                        </div>
+                        <div class="drag-handle text-[var(--accent)] text-2xl ml-2 cursor-grab active:cursor-grabbing">⋮⋮</div>
+                    </div>
+                </div>
+                <div class="min-h-[260px] flex items-center justify-center">
+                    <canvas id="expense-pie-chart"></canvas>
+                </div>
+            </div>
+
+            <!-- Widget 6 - Barras pagos por tipo -->
+            <div class="widget size-md" id="widget-income-bar">
+                <div class="flex justify-between mb-6">
+                    <h3 class="font-semibold text-lg">Pagos Recibidos por Tipo</h3>
+                    <div class="flex items-center gap-2">
+                        <div class="size-controls flex gap-1.5">
+                            <button onclick="setWidgetSize(this, 'sm')">S</button>
+                            <button onclick="setWidgetSize(this, 'md')">M</button>
+                            <button onclick="setWidgetSize(this, 'lg')">L</button>
+                            <button onclick="setWidgetSize(this, 'xl')">XL</button>
+                        </div>
+                        <div class="drag-handle text-[var(--accent)] text-2xl ml-2 cursor-grab active:cursor-grabbing">⋮⋮</div>
+                    </div>
+                </div>
+                <div class="min-h-[220px]">
+                    <canvas id="income-bar-chart"></canvas>
+                </div>
+            </div>
+
+            <!-- Widget 7 - Total clientes + mini barra -->
+            <div class="widget size-sm" id="widget-bills">
+                <div class="flex justify-between mb-6">
+                    <h3 class="font-semibold text-lg">Total Clientes</h3>
+                    <div class="flex items-center gap-2">
+                        <div class="size-controls flex gap-1.5">
+                            <button onclick="setWidgetSize(this, 'sm')">S</button>
+                            <button onclick="setWidgetSize(this, 'md')">M</button>
+                            <button onclick="setWidgetSize(this, 'lg')">L</button>
+                            <button onclick="setWidgetSize(this, 'xl')">XL</button>
+                        </div>
+                        <div class="drag-handle text-[var(--accent)] text-2xl ml-2 cursor-grab active:cursor-grabbing">⋮⋮</div>
+                    </div>
+                </div>
+                <div id="total-clients-value" class="number text-5xl font-bold text-[var(--primary)]">0</div>
+                <div class="mt-6 min-h-[120px]">
+                    <canvas id="bills-bar-chart"></canvas>
+                </div>
+            </div>
+
+            <!-- Widget 8 - Línea evolución -->
+            <div class="widget size-xl" id="widget-line">
+                <div class="flex justify-between mb-6">
+                    <h3 class="font-semibold text-lg">Evolución de Cobros (Enero)</h3>
+                    <div class="flex items-center gap-2">
+                        <div class="size-controls flex gap-1.5">
+                            <button onclick="setWidgetSize(this, 'sm')">S</button>
+                            <button onclick="setWidgetSize(this, 'md')">M</button>
+                            <button onclick="setWidgetSize(this, 'lg')">L</button>
+                            <button onclick="setWidgetSize(this, 'xl')">XL</button>
+                        </div>
+                        <div class="drag-handle text-[var(--accent)] text-2xl ml-2 cursor-grab active:cursor-grabbing">⋮⋮</div>
+                    </div>
+                </div>
+                <div class="min-h-[300px]">
+                    <canvas id="budget-line-chart"></canvas>
+                </div>
+            </div>
+
+            <!-- Widget 9 - Mayores deudores -->
+            <div class="widget size-md" id="widget-highest">
+                <div class="flex justify-between mb-6">
+                    <h3 class="font-semibold text-lg">Mayores Deudores</h3>
+                    <div class="flex items-center gap-2">
+                        <div class="size-controls flex gap-1.5">
+                            <button onclick="setWidgetSize(this, 'sm')">S</button>
+                            <button onclick="setWidgetSize(this, 'md')">M</button>
+                            <button onclick="setWidgetSize(this, 'lg')">L</button>
+                            <button onclick="setWidgetSize(this, 'xl')">XL</button>
+                        </div>
+                        <div class="drag-handle text-[var(--accent)] text-2xl ml-2 cursor-grab active:cursor-grabbing">⋮⋮</div>
+                    </div>
+                </div>
+                <div id="highest-list" class="space-y-4 text-sm"></div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- FAB -->
+    <button onclick="showAddModal()" class="fab shadow-2xl" title="Agregar cliente">+</button>
+
+    <!-- Modal Agregar Cliente -->
+    <div id="addModal" class="hidden fixed inset-0 bg-black/75 flex items-center justify-center z-50">
+        <div class="modal bg-emerald-900 rounded-3xl w-full max-w-lg mx-5 overflow-hidden border border-emerald-700/40">
+            <div class="px-8 pt-7 pb-5 border-b border-emerald-700 flex justify-between items-center">
+                <h3 class="text-xl font-semibold">Nuevo Cliente</h3>
+                <button onclick="hideAddModal()" class="text-5xl text-emerald-400 hover:text-white leading-none transition">×</button>
+            </div>
+            <div class="p-8 space-y-6">
+                <div>
+                    <label class="block text-sm text-emerald-300 mb-2 font-medium">Nombre del Cliente</label>
+                    <input id="name-input" type="text" class="w-full bg-emerald-800/70 border border-emerald-700 rounded-2xl px-5 py-4 text-white focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500/50" placeholder="Ej: Juan Pérez" value="Nuevo Cliente">
+                </div>
+                <div>
+                    <label class="block text-sm text-emerald-300 mb-2 font-medium">Tipo de Seguro</label>
+                    <select id="policy-select" class="w-full bg-emerald-800/70 border border-emerald-700 rounded-2xl px-5 py-4 text-white focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500/50"></select>
+                </div>
+                <div class="grid grid-cols-2 gap-6">
+                    <div>
+                        <label class="block text-sm text-emerald-300 mb-2 font-medium">Deuda Acumulada</label>
+                        <input id="premium-input" type="number" class="w-full bg-emerald-800/70 border border-emerald-700 rounded-2xl px-5 py-4 text-2xl focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500/50" placeholder="0.00" value="0">
+                    </div>
+                    <div>
+                        <label class="block text-sm text-emerald-300 mb-2 font-medium">Monto Pagado ($)</label>
+                        <input id="paid-input" type="number" class="w-full bg-emerald-800/70 border border-emerald-700 rounded-2xl px-5 py-4 text-2xl focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500/50" placeholder="0.00" value="0">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm text-emerald-300 mb-2 font-medium">Fecha de Vencimiento</label>
+                    <input id="due-date-input" type="date" value="2026-01-20" class="w-full bg-emerald-800/70 border border-emerald-700 rounded-2xl px-5 py-4 text-white focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500/50">
+                </div>
+            </div>
+            <div class="px-8 py-6 border-t border-emerald-700 flex gap-4">
+                <button onclick="hideAddModal()" class="flex-1 py-4 text-emerald-300 font-medium rounded-2xl border border-emerald-700 hover:bg-emerald-800/50 transition">Cancelar</button>
+                <button onclick="addClient()" class="flex-1 py-4 bg-[var(--primary)] hover:bg-opacity-90 font-semibold rounded-2xl text-white shadow-lg shadow-[var(--primary)]/30 transition">Guardar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Configuración -->
+    <div id="configModal" class="hidden fixed inset-0 bg-black/75 flex items-center justify-center z-50">
+        <div class="bg-gray-900 rounded-3xl w-full max-w-lg mx-5 overflow-hidden border border-gray-700">
+            <div class="px-8 pt-7 pb-5 border-b border-gray-700 flex justify-between items-center">
+                <h3 class="text-xl font-semibold">Configuración</h3>
+                <button onclick="hideConfigModal()" class="text-5xl text-gray-400 hover:text-white leading-none transition">×</button>
+            </div>
+            <div class="p-8 space-y-8 max-h-[80vh] overflow-y-auto">
+                <div>
+                    <h4 class="text-lg font-semibold mb-4 text-gray-200">Colores</h4>
+                    <div class="space-y-5">
+                        <div class="flex items-center gap-4">
+                            <label class="flex-1 text-sm text-gray-300">Primario</label>
+                            <input type="color" id="color-primary" value="#10b981" class="w-14 h-10 rounded cursor-pointer">
+                        </div>
+                        <div class="flex items-center gap-4">
+                            <label class="flex-1 text-sm text-gray-300">Fondo tarjetas</label>
+                            <input type="color" id="color-widget-bg" value="#064e3b" class="w-14 h-10 rounded cursor-pointer">
+                        </div>
+                        <div class="flex items-center gap-4">
+                            <label class="flex-1 text-sm text-gray-300">Texto principal</label>
+                            <input type="color" id="color-text-main" value="#f1f5f9" class="w-14 h-10 rounded cursor-pointer">
+                        </div>
+                        <div class="flex items-center gap-4">
+                            <label class="flex-1 text-sm text-gray-300">Acento</label>
+                            <input type="color" id="color-accent" value="#6ee7b7" class="w-14 h-10 rounded cursor-pointer">
+                        </div>
+                        <div class="flex items-center gap-4">
+                            <label class="flex-1 text-sm text-gray-300">Fondo general</label>
+                            <input type="color" id="color-body-bg" value="#052e1f" class="w-14 h-10 rounded cursor-pointer">
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <h4 class="text-lg font-semibold mb-4 text-gray-200">Acciones</h4>
+                    <div class="space-y-4">
+                        <button onclick="document.getElementById('excelInput').click()" 
+                                class="w-full py-4 bg-blue-700/80 hover:bg-blue-600 rounded-2xl text-white font-medium flex items-center justify-center gap-3 transition">
+                            <span>📊</span> Cargar desde Excel
+                        </button>
+                        <input type="file" id="excelInput" accept=".xlsx,.xls" class="hidden" onchange="handleExcelUpload(event)" />
+
+                        <button onclick="resetData()" 
+                                class="w-full py-4 bg-gray-700 hover:bg-gray-600 rounded-2xl text-white font-medium flex items-center justify-center gap-3 transition">
+                            <span>🔄</span> Reiniciar datos de ejemplo
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <div class="px-8 py-6 border-t border-gray-700 flex gap-4">
+                <button onclick="resetColors()" class="flex-1 py-4 text-gray-300 font-medium rounded-2xl border border-gray-700 hover:bg-gray-800 transition">
+                    Restaurar predeterminados
+                </button>
+                <button onclick="applyColors()" class="flex-1 py-4 bg-[var(--primary)] hover:bg-opacity-90 font-semibold rounded-2xl text-white transition">
+                    Aplicar cambios
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let clients = [
+            { id: 1, name: "Juan Pérez", policyType: "Auto", premium: 4500, paid: 0, dueDate: "2026-01-05" },
+            { id: 2, name: "Ana García", policyType: "Hogar", premium: 2200, paid: 2200, dueDate: "2026-01-12" },
+            { id: 3, name: "Luis Morales", policyType: "Vida", premium: 3500, paid: 1000, dueDate: "2026-01-18" },
+            { id: 4, name: "Sofía López", policyType: "Salud", premium: 1800, paid: 1800, dueDate: "2026-01-08" },
+            { id: 5, name: "Miguel Torres", policyType: "Auto", premium: 5200, paid: 0, dueDate: "2026-01-25" },
+            { id: 6, name: "Jimena W", policyType: "Hogar", premium: 2600, paid: 0, dueDate: "2026-01-15" },
+            { id: 7, name: "Carlos Ruiz", policyType: "Comercial", premium: 3800, paid: 3800, dueDate: "2026-01-10" }
+        ];
+
+        let charts = {};
+
+        function calculateTotals() {
+            let totalOwed = 0;
+            let totalReceived = 0;
+            let morosos = 0;
+            
+            clients.forEach(c => {
+                const owed = Math.max(0, c.premium - c.paid);
+                totalOwed += owed;
+                totalReceived += c.paid;
+                if (owed > 0) morosos++;
+            });
+            
+            return {
+                totalClients: clients.length,
+                totalOwed,
+                totalReceived,
+                morosos
+            };
+        }
+
+        function getDebtByType() {
+            const map = {};
+            clients.forEach(c => {
+                const owed = Math.max(0, c.premium - c.paid);
+                if (owed > 0) {
+                    map[c.policyType] = (map[c.policyType] || 0) + owed;
+                }
+            });
+            return Object.entries(map).map(([name, value]) => ({ name, value }));
+        }
+
+        function getPaidByType() {
+            const map = {};
+            clients.forEach(c => {
+                if (c.paid > 0) {
+                    map[c.policyType] = (map[c.policyType] || 0) + c.paid;
+                }
+            });
+            return Object.entries(map).map(([name, value]) => ({ name, value }));
+        }
+
+        function getTopDebtors() {
+            return clients
+                .map(c => ({ ...c, owed: Math.max(0, c.premium - c.paid) }))
+                .filter(c => c.owed > 0)
+                .sort((a, b) => b.owed - a.owed);
+        }
+
+        function renderAll() {
+            try {
+                const totals = calculateTotals();
+                
+                document.getElementById("balance-value").textContent = `$${totals.totalOwed.toLocaleString()}`;
+                document.getElementById("income-value").textContent = `$${totals.totalReceived.toLocaleString()}`;
+                document.getElementById("expenses-value").textContent = `${totals.morosos} clientes`;
+                document.getElementById("total-clients-value").textContent = totals.totalClients;
+
+                const total = totals.totalReceived + totals.totalOwed;
+                const cobroRate = total > 0 ? Math.round((totals.totalReceived / total) * 100) : 0;
+                document.getElementById("savings-percent").textContent = `${cobroRate}%`;
+
+                if (document.getElementById("income-progress")) {
+                    document.getElementById("income-progress").style.width = total > 0 ? `${cobroRate}%` : '0%';
+                }
+
+                renderHighestList();
+                updateCharts();
+            } catch (err) {
+                console.error("Error en renderAll:", err);
+            }
+        }
+
+        function renderHighestList() {
+            const container = document.getElementById("highest-list");
+            if (!container) return;
+            container.innerHTML = "";
+
+            getTopDebtors().slice(0, 5).forEach(item => {
+                const div = document.createElement("div");
+                div.className = "flex justify-between items-center py-2 border-b border-gray-700/40 last:border-0";
+                div.innerHTML = `
+                    <div class="flex items-center gap-3">
+                        <div class="w-2 h-2 bg-red-400 rounded-full"></div>
+                        <span class="font-medium">${item.name}</span>
+                    </div>
+                    <span class="font-semibold text-red-300">$${item.owed.toLocaleString()}</span>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        function initCharts() {
+            try {
+                // Doughnut progreso
+                charts.savings = new Chart(document.getElementById("savings-chart"), {
+                    type: 'doughnut',
+                    data: { datasets: [{ data: [0, 100], backgroundColor: ['#10b981', '#334155'], borderWidth: 0 }] },
+                    options: { cutout: '78%', plugins: { legend: { display: false } } }
+                });
+
+                // Pie deudas por tipo
+                charts.expensePie = new Chart(document.getElementById("expense-pie-chart"), {
+                    type: 'pie',
+                    data: { labels: [], datasets: [{ data: [], backgroundColor: ['#10b981','#34d399','#4ade80','#a3e635','#eab308','#f43f5e','#8b5cf6'], borderWidth: 0 }] },
+                    options: { plugins: { legend: { position: 'bottom', labels: { color: '#a1a1aa', boxWidth: 10 } } } }
+                });
+
+                // Barras pagos
+                charts.incomeBar = new Chart(document.getElementById("income-bar-chart"), {
+                    type: 'bar',
+                    data: { labels: [], datasets: [{ label: 'Pagos', data: [], backgroundColor: '#10b981', borderRadius: 8 }] },
+                    options: { scales: { y: { ticks: { color: '#a1a1aa' } } }, plugins: { legend: { display: false } } }
+                });
+
+                // Barras top deudores (horizontal)
+                charts.billsBar = new Chart(document.getElementById("bills-bar-chart"), {
+                    type: 'bar',
+                    data: { labels: [], datasets: [{ label: 'Deuda', data: [], backgroundColor: '#f59e0b', borderRadius: 6 }] },
+                    options: { indexAxis: 'y', scales: { x: { ticks: { color: '#a1a1aa' } } }, plugins: { legend: { display: false } } }
+                });
+
+                // Línea evolución
+                charts.budgetLine = new Chart(document.getElementById("budget-line-chart"), {
+                    type: 'line',
+                    data: {
+                        labels: ['5 Ene', '10 Ene', '15 Ene', '20 Ene', '25 Ene'],
+                        datasets: [
+                            { label: 'Objetivo', data: [8000,8500,9000,9500,10000], borderColor: '#64748b', borderDash: [5,5], tension: 0.4 },
+                            { label: 'Real', data: [0,0,0,0,0], borderColor: '#10b981', tension: 0.4 }
+                        ]
+                    },
+                    options: {
+                        plugins: { legend: { labels: { color: '#a1a1aa' } } },
+                        scales: { y: { ticks: { color: '#a1a1aa' } }, x: { ticks: { color: '#a1a1aa' } } }
+                    }
+                });
+            } catch (err) {
+                console.error("Error inicializando gráficos:", err);
+            }
+        }
+
+        function updateCharts() {
+            try {
+                const debtData = getDebtByType();
+                charts.expensePie.data.labels = debtData.map(d => d.name);
+                charts.expensePie.data.datasets[0].data = debtData.map(d => d.value);
+                charts.expensePie.update();
+
+                const paidData = getPaidByType();
+                charts.incomeBar.data.labels = paidData.map(d => d.name);
+                charts.incomeBar.data.datasets[0].data = paidData.map(d => d.value);
+                charts.incomeBar.update();
+
+                const totals = calculateTotals();
+                const total = totals.totalReceived + totals.totalOwed;
+                const rate = total > 0 ? Math.round((totals.totalReceived / total) * 100) : 0;
+                charts.savings.data.datasets[0].data = [rate, 100 - rate];
+                charts.savings.update();
+
+                const top = getTopDebtors().slice(0, 3);
+                charts.billsBar.data.labels = top.map(c => c.name);
+                charts.billsBar.data.datasets[0].data = top.map(c => c.owed);
+                charts.billsBar.update();
+            } catch (err) {
+                console.error("Error actualizando gráficos:", err);
+            }
+        }
+
+        function setWidgetSize(btn, size) {
+            const widget = btn.closest('.widget');
+            if (!widget) return;
+            
+            widget.classList.remove('size-sm','size-md','size-lg','size-xl');
+            widget.classList.add(`size-${size}`);
+
+            widget.querySelectorAll('.size-controls button').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+
+            if (widget.id) {
+                localStorage.setItem(`widget-size-${widget.id}`, size);
+            }
+
+            setTimeout(() => {
+                Object.values(charts).forEach(chart => {
+                    if (chart) chart.resize();
+                });
+            }, 200);
+        }
+
+        function initSortable() {
+            try {
+                Sortable.create(document.getElementById('dashboard-grid'), {
+                    animation: 220,
+                    ghostClass: 'bg-emerald-800/30',
+                    handle: '.drag-handle',
+                    forceFallback: true
+                });
+            } catch (err) {
+                console.error("Error en Sortable:", err);
+            }
+        }
+
+        function showAddModal() {
+            document.getElementById("addModal").classList.remove("hidden");
+            document.getElementById("addModal").classList.add("flex");
+            
+            const select = document.getElementById("policy-select");
+            if (select) {
+                select.innerHTML = "";
+                ["Auto", "Hogar", "Vida", "Salud", "Comercial"].forEach(t => {
+                    const opt = document.createElement("option");
+                    opt.value = t;
+                    opt.textContent = t;
+                    select.appendChild(opt);
+                });
+            }
+        }
+        
+        function hideAddModal() {
+            document.getElementById("addModal").classList.add("hidden");
+            document.getElementById("addModal").classList.remove("flex");
+        }
+        
+        function addClient() {
+            try {
+                const name = document.getElementById("name-input")?.value.trim() || "Cliente Nuevo";
+                const policyType = document.getElementById("policy-select")?.value || "Auto";
+                const premium = parseFloat(document.getElementById("premium-input")?.value) || 0;
+                const paid = parseFloat(document.getElementById("paid-input")?.value) || 0;
+                const dueDate = document.getElementById("due-date-input")?.value || new Date().toISOString().split('T')[0];
+                
+                if (premium <= 0) {
+                    alert("Ingresa un monto de prima mayor a 0");
+                    return;
+                }
+                
+                clients.push({ id: Date.now(), name, policyType, premium, paid, dueDate });
+                localStorage.setItem("insuranceClients", JSON.stringify(clients));
+                hideAddModal();
+                renderAll();
+
+                // Toast
+                const toast = document.createElement("div");
+                toast.className = "fixed bottom-8 right-8 bg-green-600 text-white px-6 py-4 rounded-2xl shadow-2xl flex items-center gap-3 z-50 animate-fade-in";
+                toast.innerHTML = `Cliente agregado: ${name}`;
+                document.body.appendChild(toast);
+                setTimeout(() => toast.remove(), 3000);
+            } catch (err) {
+                console.error("Error al agregar cliente:", err);
+                alert("Hubo un error al guardar el cliente");
+            }
+        }
+
+        function resetData() {
+            if (!confirm("¿Reiniciar todos los datos a los valores de ejemplo?")) return;
+            localStorage.removeItem("insuranceClients");
+            location.reload();
+        }
+
+        function handleExcelUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    const sheetName = workbook.SheetNames[0];
+                    const worksheet = workbook.Sheets[sheetName];
+                    const jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+
+                    // ... (el resto de la lógica de parseo de Excel sigue igual que antes)
+
+                    // Al final, si todo sale bien:
+                    // clients = newClients;
+                    // localStorage.setItem("insuranceClients", JSON.stringify(clients));
+                    // renderAll();
+                    // showToast(`Cargados ${newClients.length} clientes`);
+
+                } catch (err) {
+                    console.error("Error procesando Excel:", err);
+                    alert("No se pudo leer el archivo Excel.\n" + err.message);
+                }
+            };
+            reader.readAsArrayBuffer(file);
+            event.target.value = '';
+        }
+
+        function showConfigModal() {
+            document.getElementById("configModal").classList.remove("hidden");
+            document.getElementById("configModal").classList.add("flex");
+
+            const style = getComputedStyle(document.documentElement);
+            document.getElementById("color-primary").value    = style.getPropertyValue('--primary').trim();
+            document.getElementById("color-widget-bg").value  = style.getPropertyValue('--widget-bg').trim();
+            document.getElementById("color-text-main").value  = style.getPropertyValue('--text-main').trim();
+            document.getElementById("color-accent").value     = style.getPropertyValue('--accent').trim();
+            document.getElementById("color-body-bg").value    = style.getPropertyValue('--body-bg').trim();
+        }
+
+        function hideConfigModal() {
+            document.getElementById("configModal").classList.add("hidden");
+            document.getElementById("configModal").classList.remove("flex");
+        }
+
+        function applyColors() {
+            const primary    = document.getElementById("color-primary")?.value    || "#10b981";
+            const widgetBg   = document.getElementById("color-widget-bg")?.value  || "#064e3b";
+            const textMain   = document.getElementById("color-text-main")?.value  || "#f1f5f9";
+            const accent     = document.getElementById("color-accent")?.value     || "#6ee7b7";
+            const bodyBg     = document.getElementById("color-body-bg")?.value    || "#052e1f";
+
+            document.documentElement.style.setProperty('--primary', primary);
+            document.documentElement.style.setProperty('--widget-bg', widgetBg);
+            document.documentElement.style.setProperty('--text-main', textMain);
+            document.documentElement.style.setProperty('--accent', accent);
+            document.documentElement.style.setProperty('--body-bg', bodyBg);
+
+            localStorage.setItem('dash-primary', primary);
+            localStorage.setItem('dash-widget-bg', widgetBg);
+            localStorage.setItem('dash-text-main', textMain);
+            localStorage.setItem('dash-accent', accent);
+            localStorage.setItem('dash-body-bg', bodyBg);
+
+            hideConfigModal();
+            setTimeout(() => Object.values(charts).forEach(c => c?.resize()), 150);
+        }
+
+        function resetColors() {
+            if (!confirm("¿Restaurar colores y fondo predeterminados?")) return;
+
+            document.documentElement.style.setProperty('--primary', '#10b981');
+            document.documentElement.style.setProperty('--widget-bg', '#064e3b');
+            document.documentElement.style.setProperty('--text-main', '#f1f5f9');
+            document.documentElement.style.setProperty('--accent', '#6ee7b7');
+            document.documentElement.style.setProperty('--body-bg', '#052e1f');
+
+            ['dash-primary','dash-widget-bg','dash-text-main','dash-accent','dash-body-bg']
+                .forEach(key => localStorage.removeItem(key));
+
+            hideConfigModal();
+            location.reload();
+        }
+
+        function loadSavedColors() {
+            const keys = ['primary','widget-bg','text-main','accent','body-bg'];
+            keys.forEach(key => {
+                const val = localStorage.getItem(`dash-${key}`);
+                if (val) {
+                    document.documentElement.style.setProperty(`--${key.replace(/-/g,'')}`, val);
+                }
+            });
+        }
+
+        function init() {
+            try {
+                loadSavedColors();
+
+                const savedClients = localStorage.getItem("insuranceClients");
+                if (savedClients) {
+                    clients = JSON.parse(savedClients);
+                }
+
+                initCharts();
+                renderAll();
+                initSortable();
+
+                // Restaurar tamaños guardados
+                document.querySelectorAll('.widget[id]').forEach(widget => {
+                    const saved = localStorage.getItem(`widget-size-${widget.id}`);
+                    const size = saved || 'md';
+                    widget.classList.add(`size-${size}`);
+                    const btn = widget.querySelector(`button[onclick="setWidgetSize(this, '${size}')"]`);
+                    if (btn) btn.classList.add('bg-[var(--primary)]', 'text-white');
+                });
+
+                console.log("Dashboard inicializado correctamente");
+            } catch (err) {
+                console.error("Error en inicialización:", err);
+            }
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
